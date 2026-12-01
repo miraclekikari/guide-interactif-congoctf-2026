@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CongoCTF 2026 — Quartier Général & Préparation d'Urgence</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 550px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 280px;
+            max-height: 320px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 300px;
+            }
+        }
+        .tab-active {
+            border-bottom: 3px solid #0f766e;
+            color: #0f766e;
+            font-weight: 600;
+            background-color: #f0fdfa;
+        }
+        .card-hover {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025);
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-slate-800 font-sans antialiased selection:bg-teal-100 selection:text-teal-900">
+
+    <!-- Chosen Palette: Warm Neutrals (Stone/Slate light background) with Deep Teal (#0f766e) primary accent and Warm Amber (#d97706) secondary alert/highlight accent for calm technical focus. -->
+    <!-- Application Structure Plan: Designed as an operational "War Room / Mission Control" SPA tailored specifically to a 4-student CS team preparing under urgent deadlines. Instead of linear reading, the app organizes content into 5 functional tabs: 1) Briefing & Urgence (Critical schedule checks, rules, team feasibility & split strategy), 2) Labo Révision Annexe A (Interactive filterable database of the 20 official Crypto/Reverse examples + live ROT13/XOR/Hex micro-sandbox for immediate practice), 3) Arsenal & Outils (Checkable installation list categorized by binôme + training platforms), 4) Comprendre les CTF (Interactive comparison of CTF formats and categories highlighting CongoCTF's specific scope), and 5) Plan d'Action & Checklist (Interactive progress tracker for tonight, Dec 2, and the Dec 8-9 finals). -->
+    <!-- Visualization & Content Choices: 1) Curriculum Focus Doughnut Chart (Chart.js Canvas) -> Inform -> Visualizes that 100% of CongoCTF is Crypto & Reverse (0% Web/Pwn/Forensics), justifying immediate focus -> Interactive hover tooltips -> Chart.js. 2) Difficulty & Accessibility Stacked Bar Chart (Chart.js Canvas) -> Compare/Inform -> Shows distribution of the 20 Annexe A examples by difficulty (Facile to Extrêmement Difficile) to show 2nd-year students exactly where their points lie -> Interactive click/hover -> Chart.js. 3) Interactive Annexe A Explorer + Live Decoder Sandbox (HTML/JS) -> Organize/Engage -> Lets students filter the 20 official challenges by domain/level and test ROT13/XOR decoding live in browser -> Pure JS + Tailwind. 4) Interactive Team Checklist (HTML/JS) -> Organize/Track -> Tracks readiness progress with live percentage bar -> Pure JS + Tailwind. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <header class="bg-white border-b border-stone-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between py-4 gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-teal-700 text-white flex items-center justify-center font-bold text-xl shadow-sm">
+                        🛡️
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-xl font-bold text-slate-900 tracking-tight">CongoCTF 2026 — Guide Tactique</h1>
+                            <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 border border-amber-200">Équipe de 4 • L2 Info</span>
+                        </div>
+                        <p class="text-xs text-slate-500">ANSSI Congo & GTC • Pré-qualifications (2 Déc.) & Finale Nationale (8-9 Déc.)</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-4 bg-stone-100 px-3.5 py-2 rounded-lg border border-stone-200">
+                    <div>
+                        <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Préparation Équipe</div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-28 h-2 bg-stone-300 rounded-full overflow-hidden">
+                                <div id="global-progress-bar" class="h-full bg-teal-600 transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <span id="global-progress-text" class="text-xs font-bold text-teal-800">0%</span>
+                        </div>
+                    </div>
+                    <a href="https://ctf.anssi.cg/login" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-md shadow-sm transition">
+                        Portail ANSSI ↗
+                    </a>
+                </div>
+            </div>
+
+            <nav class="flex overflow-x-auto no-scrollbar -mb-px space-x-1 sm:space-x-4" aria-label="Navigation principale">
+                <button onclick="switchTab('briefing')" id="tab-briefing" class="tab-btn tab-active whitespace-nowrap py-3 px-3 text-sm transition">
+                    1. Briefing & Urgence
+                </button>
+                <button onclick="switchTab('annexe')" id="tab-annexe" class="tab-btn text-slate-600 hover:text-slate-900 whitespace-nowrap py-3 px-3 text-sm font-medium transition">
+                    2. Réviser l'Annexe A (20 Défis)
+                </button>
+                <button onclick="switchTab('outils')" id="tab-outils" class="tab-btn text-slate-600 hover:text-slate-900 whitespace-nowrap py-3 px-3 text-sm font-medium transition">
+                    3. Logiciels & Plateformes
+                </button>
+                <button onclick="switchTab('theory')" id="tab-theory" class="tab-btn text-slate-600 hover:text-slate-900 whitespace-nowrap py-3 px-3 text-sm font-medium transition">
+                    4. Comprendre les CTF
+                </button>
+                <button onclick="switchTab('action')" id="tab-action" class="tab-btn text-slate-600 hover:text-slate-900 whitespace-nowrap py-3 px-3 text-sm font-medium transition">
+                    5. Plan d'Action & Checklist
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- SECTION 1: BRIEFING & URGENCE -->
+        <section id="view-briefing" class="view-section space-y-6">
+            <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+                <h2 class="text-lg font-bold text-slate-900 mb-2">Synthèse Immédiate : Pouvez-vous participer et réussir en 2e année ?</h2>
+                <p class="text-sm text-slate-600 leading-relaxed">
+                    Cette vue d'ensemble répond à vos questions les plus urgentes : votre éligibilité en tant qu'étudiants de L2 Informatique, les deux vérifications critiques à faire sur votre compte dès maintenant, le calendrier officiel et la répartition stratégique de votre équipe de 4 joueurs.
+                </p>
+            </div>
+
+            <!-- Alerte Critique -->
+            <div class="bg-amber-50 border-l-4 border-amber-500 rounded-r-xl p-5 shadow-sm">
+                <div class="flex items-start gap-3">
+                    <span class="text-2xl">⚠️</span>
+                    <div class="space-y-2">
+                        <h3 class="font-bold text-amber-950 text-base">Deux vérifications critiques à effectuer immédiatement sur ctf.anssi.cg</h3>
+                        <ul class="text-sm text-amber-900 space-y-1.5 list-disc pl-5">
+                            <li><strong>Validation de l'inscription :</strong> La clôture des candidatures était fixée au <strong>30 novembre 2026 à minuit (UTC+1)</strong>. Vous ne pouvez concourir que si le capitaine a déjà validé l'équipe avant cette date.</li>
+                            <li><strong>Confirmation de l'heure du 2 décembre :</strong> Bien que la fiche détaillée indique <strong>mercredi 2 décembre 2026 à 20h00 (UTC+1)</strong>, d'autres encarts du site et du PDF mentionnent d'anciennes dates (1er déc., 14 nov. ou 21 nov.). Connectez-vous sur <code class="bg-amber-100 px-1.5 py-0.5 rounded font-mono text-xs">ctf.anssi.cg/login</code> pour lire le compte à rebours actif dans votre espace candidat.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cartes KPIs -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-teal-700 mb-1">Éligibilité L2 Info</div>
+                    <div class="text-2xl font-bold text-slate-900">100% Autorisé</div>
+                    <p class="text-xs text-slate-500 mt-1">Aucune restriction de diplôme ou d'expérience. Les défis faciles sont accessibles avec Python, C et Linux.</p>
+                </div>
+                <div class="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-teal-700 mb-1">Format Préliminaire</div>
+                    <div class="text-2xl font-bold text-slate-900">120 Minutes</div>
+                    <p class="text-xs text-slate-500 mt-1">En ligne sans pause : QCM + mini-challenges + 1 défi facultatif « Bonus Expert » pour les ex-aequo.</p>
+                </div>
+                <div class="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-teal-700 mb-1">Qualification Finale</div>
+                    <div class="text-2xl font-bold text-slate-900">Top 40 Équipes</div>
+                    <p class="text-xs text-slate-500 mt-1">Résultats le 6 déc. à 12h00. Finale en présentiel à l'ANSSI Brazzaville les 8 et 9 déc. (~14h de jeu).</p>
+                </div>
+                <div class="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-rose-700 mb-1">Limite d'Essais & Format</div>
+                    <div class="text-2xl font-bold text-slate-900">Max 10 / Défi</div>
+                    <p class="text-xs text-slate-500 mt-1">Format obligatoire : <code class="bg-stone-100 px-1 rounded font-mono">CONGO{...}</code>. Pas de brute-force possible sur la plateforme.</p>
+                </div>
+            </div>
+
+            <!-- Visualisations Stratégiques -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-xl border border-stone-200 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Périmètre Technique Exclusif du CongoCTF</h3>
+                        <p class="text-xs text-slate-500 mt-1 mb-4">
+                            Contrairement aux CTF généralistes, le programme officiel évalue uniquement <strong>2 domaines</strong>. Ignorez le Web, le Réseau et le Forensics ce soir.
+                        </p>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="domainChart"></canvas>
+                    </div>
+                    <div class="mt-4 p-3 bg-teal-50 rounded-lg border border-teal-100 text-xs text-teal-900">
+                        <strong>Avantage stratégique :</strong> Votre équipe peut concentrer 100 % de ses révisions sur la Cryptographie et le Reverse Engineering.
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl border border-stone-200 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Répartition des Difficultés (Annexe A Officielle)</h3>
+                        <p class="text-xs text-slate-500 mt-1 mb-4">
+                            Analyse des 20 épreuves types du guide officiel. Votre objectif pour intégrer le Top 40 est de sécuriser 100 % des niveaux <strong>Facile</strong> et <strong>Moyen</strong>.
+                        </p>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="difficultyChart"></canvas>
+                    </div>
+                    <div class="mt-4 p-3 bg-stone-100 rounded-lg border border-stone-200 text-xs text-slate-700">
+                        <strong>Cible L2 Informatique :</strong> 9 épreuves types (4 Faciles + 5 Moyennes) reposent sur des bases algorithmiques et outils standards accessibles dès ce soir.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Organisation des 4 joueurs + Règles d'or -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 bg-white p-6 rounded-xl border border-stone-200 shadow-sm">
+                    <h3 class="text-base font-bold text-slate-900 mb-1">Architecture d'Équipe Recommandée (4 Joueurs en Parallèle)</h3>
+                    <p class="text-xs text-slate-500 mb-4">Le compte partagé autorise la connexion simultanée de vos 4 membres. Ne travaillez jamais tous les 4 sur le même défi pendant les 120 minutes.</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="p-4 rounded-xl bg-teal-50/70 border border-teal-200">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-bold text-teal-900 text-sm">🔐 Binôme A : Pôle Cryptographie</span>
+                                <span class="text-xs bg-teal-700 text-white px-2 py-0.5 rounded">2 Joueurs</span>
+                            </div>
+                            <p class="text-xs text-slate-700 mb-3">Profil idéal : à l'aise en Python, mathématiques, arithmétique modulaire et logique.</p>
+                            <ul class="text-xs text-slate-600 space-y-1">
+                                <li>• <strong>Joueur 1 :</strong> Décodages rapides (CyberChef, dCode, César, Vigenère, Base64/Hex).</li>
+                                <li>• <strong>Joueur 2 :</strong> Scripts Python (XOR répété, RSA sans padding, racines entières).</li>
+                            </ul>
+                        </div>
+
+                        <div class="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-bold text-indigo-950 text-sm">⚙️ Binôme B : Pôle Reverse Engineering</span>
+                                <span class="text-xs bg-indigo-700 text-white px-2 py-0.5 rounded">2 Joueurs</span>
+                            </div>
+                            <p class="text-xs text-slate-700 mb-3">Profil idéal : à l'aise en langage C, lecture de code, terminal Linux et architecture.</p>
+                            <ul class="text-xs text-slate-600 space-y-1">
+                                <li>• <strong>Joueur 3 :</strong> Triage rapide (<code class="font-mono">file</code>, <code class="font-mono">strings</code>, UPX) + C# (<code class="font-mono">dnSpy</code>) & Android (<code class="font-mono">jadx</code>).</li>
+                                <li>• <strong>Joueur 4 :</strong> Décompilation native sous Ghidra, bytecode Python (<code class="font-mono">.pyc</code>) et <code class="font-mono">gdb</code>.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl border border-stone-200 shadow-sm">
+                    <h3 class="text-base font-bold text-slate-900 mb-3">🚫 4 Règles Anti-Disqualification</h3>
+                    <div class="space-y-3 text-xs text-slate-600">
+                        <div class="p-2.5 bg-rose-50 border border-rose-100 rounded-lg">
+                            <strong class="text-rose-900 block">1. Hors-périmètre strict</strong>
+                            N'analysez que les fichiers des défis. Tout scan ou attaque contre <code class="font-mono">ctf.anssi.cg</code> entraîne une exclusion immédiate.
+                        </div>
+                        <div class="p-2.5 bg-stone-50 border border-stone-200 rounded-lg">
+                            <strong class="text-slate-900 block">2. Zéro partage externe</strong>
+                            Soumissions journalisées : ne partagez aucun flag et ne demandez aucune aide en ligne pendant l'épreuve.
+                        </div>
+                        <div class="p-2.5 bg-stone-50 border border-stone-200 rounded-lg">
+                            <strong class="text-slate-900 block">3. Économie des 10 essais</strong>
+                            Vérifiez toujours la syntaxe <code class="font-mono">CONGO{...}</code> avant de valider un flag.
+                        </div>
+                        <div class="p-2.5 bg-stone-50 border border-stone-200 rounded-lg">
+                            <strong class="text-slate-900 block">4. Write-ups Top 10 (Finale)</strong>
+                            Rapport technique obligatoire sous 72h en finale. Les textes générés par IA sans compréhension sont annulés.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: LABORATOIRE DE RÉVISION ANNEXE A -->
+        <section id="view-annexe" class="view-section hidden space-y-6">
+            <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+                <h2 class="text-lg font-bold text-slate-900 mb-2">Laboratoire de Révision : Les 20 Épreuves Corrigées de l'Annexe A</h2>
+                <p class="text-sm text-slate-600 leading-relaxed">
+                    Le document officiel <code class="bg-stone-100 px-1.5 py-0.5 rounded font-mono text-xs">guide-participation.pdf</code> contient 20 cas pratiques (C1 à C10 et R1 à R10) qui illustrent exactement les méthodes attendues au QCM et aux mini-challenges. Filtrez les défis ci-dessous pour étudier les solutions et utilisez le bac à sable interactif à droite pour pratiquer immédiatement.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Colonne gauche (2/3) : Explorateur des 20 défis -->
+                <div class="lg:col-span-2 space-y-4">
+                    <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="filterChallenges('all')" class="filter-domain-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-700 text-white" data-domain="all">Tous (20)</button>
+                            <button onclick="filterChallenges('Crypto')" class="filter-domain-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 text-slate-700 hover:bg-stone-200" data-domain="Crypto">🔐 Cryptographie (10)</button>
+                            <button onclick="filterChallenges('Reverse')" class="filter-domain-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 text-slate-700 hover:bg-stone-200" data-domain="Reverse">⚙️ Reverse Eng. (10)</button>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button onclick="filterLevel('all')" class="filter-level-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-800 text-white" data-level="all">Tous niveaux</button>
+                            <button onclick="filterLevel('Facile')" class="filter-level-btn px-2.5 py-1 rounded text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200" data-level="Facile">Facile</button>
+                            <button onclick="filterLevel('Moyen')" class="filter-level-btn px-2.5 py-1 rounded text-xs font-medium bg-sky-50 text-sky-800 border border-sky-200" data-level="Moyen">Moyen</button>
+                            <button onclick="filterLevel('Difficile')" class="filter-level-btn px-2.5 py-1 rounded text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200" data-level="Difficile">Difficile</button>
+                            <button onclick="filterLevel('Extrêmement Difficile')" class="filter-level-btn px-2.5 py-1 rounded text-xs font-medium bg-rose-50 text-rose-800 border border-rose-200" data-level="Extrêmement Difficile">Expert</button>
+                        </div>
+                    </div>
+
+                    <div id="challenges-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Généré dynamiquement par JS -->
+                    </div>
+                </div>
+
+                <!-- Colonne droite (1/3) : Simulateur Crypto & Commandes Express -->
+                <div class="space-y-6">
+                    <div class="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="font-bold text-slate-900 text-sm">🧪 Simulateur Crypto Express (C1 / C2)</h3>
+                            <span class="text-[11px] bg-teal-100 text-teal-800 px-2 py-0.5 rounded font-medium">Pratique directe</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-3">Testez les transformations classiques (ROT13, César, Hex, Base64, XOR) sans quitter cette page.</p>
+                        
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Texte chiffré / encodé :</label>
+                                <textarea id="sandbox-input" rows="2" class="w-full text-xs font-mono p-2.5 rounded-lg border border-stone-300 bg-stone-50 focus:outline-none focus:border-teal-600">PBATB{ovrairahr_nh_pbatbpgs_2026}</textarea>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="runSandbox('rot13')" class="px-2.5 py-1.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium rounded-md transition">Appliquer ROT13</button>
+                                <button onclick="runSandbox('b64decode')" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-xs font-medium rounded-md transition">Base64 → Texte</button>
+                                <button onclick="runSandbox('hexdecode')" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-xs font-medium rounded-md transition">Hex → Texte</button>
+                                <button onclick="runSandbox('xor')" class="px-2.5 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-medium rounded-md transition">XOR avec Clé</button>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label class="text-xs text-slate-600 whitespace-nowrap">Clé XOR (texte) :</label>
+                                <input id="sandbox-xorkey" type="text" value="KEY" class="w-full text-xs font-mono px-2 py-1 rounded border border-stone-300 bg-stone-50">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Résultat :</label>
+                                <div id="sandbox-output" class="p-2.5 rounded-lg bg-slate-900 text-emerald-400 font-mono text-xs break-all min-h-[48px]">
+                                    Cliquez sur une opération ci-dessus...
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+                        <h3 class="font-bold text-slate-900 text-sm mb-2">⚡ Mémento Terminal Linux (Urgence)</h3>
+                        <p class="text-xs text-slate-500 mb-3">Les 5 commandes réflexes dès que vous téléchargez un fichier de défi :</p>
+                        <div class="space-y-2 text-xs font-mono">
+                            <div class="p-2 bg-stone-100 rounded border border-stone-200">
+                                <div class="text-teal-800 font-bold">file défi_binaire</div>
+                                <div class="text-slate-600 font-sans text-[11px]">Identifie le format exact (ELF, PE .exe, APK, ZIP, Python).</div>
+                            </div>
+                            <div class="p-2 bg-stone-100 rounded border border-stone-200">
+                                <div class="text-teal-800 font-bold">strings -n 6 défi_binaire | grep -i "CONGO"</div>
+                                <div class="text-slate-600 font-sans text-[11px]">Cherche un flag ou indice en clair dans le fichier (Défi R1).</div>
+                            </div>
+                            <div class="p-2 bg-stone-100 rounded border border-stone-200">
+                                <div class="text-teal-800 font-bold">upx -d défi_binaire</div>
+                                <div class="text-slate-600 font-sans text-[11px]">Décompresse un exécutable packé avec UPX avant Ghidra (Défi R2).</div>
+                            </div>
+                            <div class="p-2 bg-stone-100 rounded border border-stone-200">
+                                <div class="text-teal-800 font-bold">ltrace ./défi_binaire</div>
+                                <div class="text-slate-600 font-sans text-[11px]">Affiche les appels de bibliothèques (ex: <code class="font-mono">strcmp</code>) en direct.</div>
+                            </div>
+                            <div class="p-2 bg-stone-100 rounded border border-stone-200">
+                                <div class="text-teal-800 font-bold">python3 -m dis fichier.pyc</div>
+                                <div class="text-slate-600 font-sans text-[11px]">Désassemble le bytecode Python sans installation externe (Défi R3).</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: LOGICIELS & PLATEFORMES -->
+        <section id="view-outils" class="view-section hidden space-y-6">
+            <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+                <h2 class="text-lg font-bold text-slate-900 mb-2">Arsenal Logiciel Recommandé & Sources d'Entraînement</h2>
+                <p class="text-sm text-slate-600 leading-relaxed">
+                    Le guide officiel recommande un environnement Linux (Kali Linux, Parrot OS ou Ubuntu). Comme vous jouez demain, ne perdez pas de temps à installer des outils lourds sur les 4 machines : utilisez les outils web instantanés et répartissez les installations locales entre vos deux binômes.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Boîte à outils interactive -->
+                <div class="lg:col-span-2 bg-white p-6 rounded-xl border border-stone-200 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h3 class="text-base font-bold text-slate-900">Liste des Logiciels & Bibliothèques (Guide ANSSI)</h3>
+                        <select id="tool-filter" onchange="renderTools()" class="text-xs border border-stone-300 rounded-lg px-2.5 py-1.5 bg-stone-50 text-slate-700 font-medium">
+                            <option value="all">Toutes les catégories</option>
+                            <option value="Urgent">🔥 Indispensables dès ce soir</option>
+                            <option value="Crypto">🔐 Pôle Cryptographie</option>
+                            <option value="Reverse">⚙️ Pôle Reverse Engineering</option>
+                            <option value="Finale">🏆 Spécifique Finale (8-9 Déc.)</option>
+                        </select>
+                    </div>
+                    <div id="tools-list" class="space-y-2.5">
+                        <!-- Généré par JS -->
+                    </div>
+                </div>
+
+                <!-- Plateformes officielles et entraînement -->
+                <div class="space-y-4">
+                    <div class="bg-white p-6 rounded-xl border border-stone-200 shadow-sm">
+                        <h3 class="text-base font-bold text-slate-900 mb-1">Où prendre les ressources ?</h3>
+                        <p class="text-xs text-slate-500 mb-4">Plateformes gratuites sélectionnées pour votre niveau L2.</p>
+                        
+                        <div class="space-y-3">
+                            <a href="https://ctf.anssi.cg" target="_blank" rel="noopener noreferrer" class="block p-3 rounded-lg border-2 border-teal-600 bg-teal-50/50 hover:bg-teal-50 transition">
+                                <div class="flex justify-between items-center">
+                                    <span class="font-bold text-teal-950 text-xs">1. Portail Officiel ANSSI Congo</span>
+                                    <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 bg-teal-700 text-white rounded">Priorité 1</span>
+                                </div>
+                                <p class="text-xs text-slate-600 mt-1">Téléchargez <code class="font-mono">guide-participation.pdf</code> et vérifiez votre espace équipe sur <code class="font-mono">ctf.anssi.cg</code>.</p>
+                            </a>
+
+                            <a href="https://gchq.github.io/CyberChef/" target="_blank" rel="noopener noreferrer" class="block p-3 rounded-lg border border-stone-200 hover:border-teal-400 transition">
+                                <div class="font-bold text-slate-900 text-xs">2. CyberChef (Outil Web sans installation)</div>
+                                <p class="text-xs text-slate-600 mt-1">Le « couteau suisse » indispensable pour décoder Base64, Hex, XOR, ROT13, AES en un clic.</p>
+                            </a>
+
+                            <a href="https://cryptohack.org" target="_blank" rel="noopener noreferrer" class="block p-3 rounded-lg border border-stone-200 hover:border-teal-400 transition">
+                                <div class="font-bold text-slate-900 text-xs">3. CryptoHack (cryptohack.org)</div>
+                                <p class="text-xs text-slate-600 mt-1">Parcours interactif idéal pour réviser XOR, l'arithmétique modulaire et RSA avant la finale.</p>
+                            </a>
+
+                            <a href="https://crackmes.one" target="_blank" rel="noopener noreferrer" class="block p-3 rounded-lg border border-stone-200 hover:border-teal-400 transition">
+                                <div class="font-bold text-slate-900 text-xs">4. Crackmes.one (crackmes.one)</div>
+                                <p class="text-xs text-slate-600 mt-1">Petits binaires classés par difficulté (niveau 1-2) pour s'exercer à Ghidra et <code class="font-mono">gdb</code>.</p>
+                            </a>
+
+                            <a href="https://www.root-me.org" target="_blank" rel="noopener noreferrer" class="block p-3 rounded-lg border border-stone-200 hover:border-teal-400 transition">
+                                <div class="font-bold text-slate-900 text-xs">5. Root-Me & picoCTF</div>
+                                <p class="text-xs text-slate-600 mt-1">Défis francophones (Root-Me) et pédagogiques (picoCTF / OverTheWire Bandit) pour débutants.</p>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: COMPRENDRE LES CTF -->
+        <section id="view-theory" class="view-section hidden space-y-6">
+            <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+                <h2 class="text-lg font-bold text-slate-900 mb-2">Comprendre les CTF : Formats, Fonctionnement et Catégories</h2>
+                <p class="text-sm text-slate-600 leading-relaxed">
+                    Un <strong>Capture The Flag (CTF)</strong> est une compétition légale de cybersécurité où l'objectif est de résoudre des énigmes techniques pour extraire une chaîne secrète appelée <strong>flag</strong> (ici au format <code class="bg-stone-100 px-1.5 py-0.5 rounded font-mono text-xs">CONGO{...}</code>). Voici la cartographie complète des formats existants et des 6 grandes familles de défis.
+                </p>
+            </div>
+
+            <!-- Comparatif des Formats de CTF -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-xl border-2 border-teal-600 shadow-sm relative">
+                    <span class="absolute top-3 right-3 text-[10px] font-bold uppercase px-2 py-0.5 bg-teal-100 text-teal-800 rounded-full">Format CongoCTF</span>
+                    <h3 class="font-bold text-slate-900 text-base mb-2">1. Jeopardy</h3>
+                    <p class="text-xs text-slate-600 leading-relaxed mb-3">
+                        Tableau de défis indépendants classés par catégorie et par points. Les équipes résolvent les épreuves dans l'ordre de leur choix. En finale CongoCTF, le premier à résoudre un défi gagne un bonus <strong>First-blood (+20 %)</strong>.
+                    </p>
+                    <div class="text-[11px] font-semibold text-teal-800">Idéal pour débuter et répartir une équipe de 4.</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+                    <h3 class="font-bold text-slate-900 text-base mb-2">2. Attack-Defense</h3>
+                    <p class="text-xs text-slate-600 leading-relaxed mb-3">
+                        Chaque équipe reçoit un serveur vulnérable identique (« vulnbox »). Il faut patcher ses propres failles pour protéger ses flags tout en exploitant les serveurs adverses à chaque tour (« tick »).
+                    </p>
+                    <div class="text-[11px] font-semibold text-slate-500">Format avancé mêlant Red Team et Blue Team.</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+                    <h3 class="font-bold text-slate-900 text-base mb-2">3. King of the Hill (KotH)</h3>
+                    <p class="text-xs text-slate-600 leading-relaxed mb-3">
+                        Toutes les équipes attaquent une même machine cible partagée. L'équipe qui en prend le contrôle y inscrit son identifiant et tente de bloquer les autres pour accumuler des points dans le temps.
+                    </p>
+                    <div class="text-[11px] font-semibold text-slate-500">Axé sur la vitesse d'exploitation et de durcissement.</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+                    <h3 class="font-bold text-slate-900 text-base mb-2">4. Linear & Raw Ops</h3>
+                    <p class="text-xs text-slate-600 leading-relaxed mb-3">
+                        Le format <strong>Linear</strong> impose un enchaînement séquentiel obligatoire (chaque flag débloque l'étape suivante), tandis que <strong>Raw Ops</strong> évalue la rédaction de rapports techniques d'investigation.
+                    </p>
+                    <div class="text-[11px] font-semibold text-slate-500">Variantes guidées ou orientées audit professionnel.</div>
+                </div>
+            </div>
+
+            <!-- Les 6 Catégories de CTF Jeopardy -->
+            <div class="bg-white p-6 rounded-xl border border-stone-200 shadow-sm">
+                <h3 class="text-base font-bold text-slate-900 mb-1">Les 6 Grandes Catégories d'un CTF Jeopardy</h3>
+                <p class="text-xs text-slate-500 mb-4">Les deux catégories encadrées en vert sont les seules au programme officiel du CongoCTF 2026.</p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="p-4 rounded-xl border-2 border-teal-600 bg-teal-50/40">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-bold text-teal-950 text-sm">🔐 Cryptographie</span>
+                            <span class="text-[10px] font-bold bg-teal-700 text-white px-2 py-0.5 rounded">AU PROGRAMME</span>
+                        </div>
+                        <p class="text-xs text-slate-700 leading-relaxed">
+                            Casser des algorithmes mal configurés ou faibles : chiffres classiques (César, Vigenère), XOR, failles RSA (exposant petit, module commun), modes AES (ECB, CBC Padding Oracle) ou courbes elliptiques.
+                        </p>
+                    </div>
+
+                    <div class="p-4 rounded-xl border-2 border-teal-600 bg-teal-50/40">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-bold text-teal-950 text-sm">⚙️ Reverse Engineering</span>
+                            <span class="text-[10px] font-bold bg-teal-700 text-white px-2 py-0.5 rounded">AU PROGRAMME</span>
+                        </div>
+                        <p class="text-xs text-slate-700 leading-relaxed">
+                            Analyser un programme compilé sans son code source (ELF Linux, `.exe` .NET, `.apk` Android, `.pyc` Python) à l'aide de décompilateurs (Ghidra, dnSpy, jadx) pour retrouver un mot de passe ou un algorithme de validation.
+                        </p>
+                    </div>
+
+                    <div class="p-4 rounded-xl border border-stone-200 bg-stone-50/60 opacity-80">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-bold text-slate-800 text-sm">🌐 Web Exploitation</span>
+                            <span class="text-[10px] font-medium bg-stone-200 text-slate-600 px-2 py-0.5 rounded">Hors programme</span>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Exploitation de vulnérabilités sur des sites et API : injections SQL (SQLi), Cross-Site Scripting (XSS), contourner l'authentification ou falsifier des jetons JWT.
+                        </p>
+                    </div>
+
+                    <div class="p-4 rounded-xl border border-stone-200 bg-stone-50/60 opacity-80">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-bold text-slate-800 text-sm">🔍 Forensics & Stégano</span>
+                            <span class="text-[10px] font-medium bg-stone-200 text-slate-600 px-2 py-0.5 rounded">Hors programme</span>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Investigation numérique : analyse de captures réseau (Wireshark `.pcap`), images disque, mémoire vive ou extraction de données cachées dans des images/sons.
+                        </p>
+                    </div>
+
+                    <div class="p-4 rounded-xl border border-stone-200 bg-stone-50/60 opacity-80">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-bold text-slate-800 text-sm">💥 Binary Exploitation (Pwn)</span>
+                            <span class="text-[10px] font-medium bg-stone-200 text-slate-600 px-2 py-0.5 rounded">Hors programme</span>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Exploitation de bugs mémoire bas niveau (Buffer Overflow, Format String) sur un serveur distant pour détourner l'exécution et obtenir un accès shell.
+                        </p>
+                    </div>
+
+                    <div class="p-4 rounded-xl border border-stone-200 bg-stone-50/60 opacity-80">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-bold text-slate-800 text-sm">🛰️ OSINT & Misc</span>
+                            <span class="text-[10px] font-medium bg-stone-200 text-slate-600 px-2 py-0.5 rounded">Hors programme</span>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Recherche en sources ouvertes (géolocalisation, métadonnées publiques) et défis hybrides de programmation, logique ou protocoles réseaux atypiques.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 5: PLAN D'ACTION & CHECKLIST -->
+        <section id="view-action" class="view-section hidden space-y-6">
+            <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 mb-1">Feuille de Route Opérationnelle de Votre Équipe</h2>
+                        <p class="text-sm text-slate-600">
+                            Cochez chaque étape accomplie avec vos trois coéquipiers pour suivre votre niveau de préparation en temps réel (sauvegardé localement dans votre navigateur).
+                        </p>
+                    </div>
+                    <button onclick="resetChecklist()" class="self-start sm:self-center px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-rose-700 border border-stone-300 rounded-lg bg-stone-50">
+                        Réinitialiser la liste
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Phase 1 : Ce soir -->
+                <div class="bg-white p-6 rounded-xl border border-stone-200 shadow-sm space-y-4">
+                    <div class="flex items-center gap-2 border-b border-stone-100 pb-3">
+                        <span class="w-7 h-7 rounded-full bg-amber-100 text-amber-800 font-bold text-xs flex items-center justify-center">1</span>
+                        <div>
+                            <h3 class="font-bold text-slate-900 text-sm">Urgence : Dès Maintenant</h3>
+                            <p class="text-[11px] text-slate-500">Administration, rôles et révisions ciblées</p>
+                        </div>
+                    </div>
+                    <div id="checklist-phase-1" class="space-y-2.5"></div>
+                </div>
+
+                <!-- Phase 2 : Jour J Préliminaires -->
+                <div class="bg-white p-6 rounded-xl border border-stone-200 shadow-sm space-y-4">
+                    <div class="flex items-center gap-2 border-b border-stone-100 pb-3">
+                        <span class="w-7 h-7 rounded-full bg-teal-100 text-teal-800 font-bold text-xs flex items-center justify-center">2</span>
+                        <div>
+                            <h3 class="font-bold text-slate-900 text-sm">Jour J : Pré-qualifications (120 min)</h3>
+                            <p class="text-[11px] text-slate-500">Exécution tactique le 2 décembre</p>
+                        </div>
+                    </div>
+                    <div id="checklist-phase-2" class="space-y-2.5"></div>
+                </div>
+
+                <!-- Phase 3 : Finale 8-9 Décembre -->
+                <div class="bg-white p-6 rounded-xl border border-stone-200 shadow-sm space-y-4">
+                    <div class="flex items-center gap-2 border-b border-stone-100 pb-3">
+                        <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-800 font-bold text-xs flex items-center justify-center">3</span>
+                        <div>
+                            <h3 class="font-bold text-slate-900 text-sm">Cap Finale : 8 & 9 Décembre</h3>
+                            <p class="text-[11px] text-slate-500">Top 40 à Brazzaville & Write-ups</p>
+                        </div>
+                    </div>
+                    <div id="checklist-phase-3" class="space-y-2.5"></div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 mt-8 border-t border-stone-200 text-center text-xs text-slate-500">
+        Synthèse opérationnelle basée sur le Guide Officiel de Participation CongoCTF 2026 (ANSSI Congo / GTC). Bonne chance à votre équipe !
+    </footer>
+
+    <script>
+        const challengesData = [
+            { id: 'C1', domain: 'Crypto', level: 'Facile', title: 'Chiffre de César / ROT13', tools: 'CyberChef, tr, Python', summary: 'Décalage alphabétique constant (ex: ROT13). Révèle immédiatement le préfixe CONGO{...} par substitution simple.' },
+            { id: 'C10', domain: 'Crypto', level: 'Facile', title: 'Chiffre de Vigenère', tools: 'dCode.fr, Kasiski', summary: 'Substitution polyalphabétique. On trouve la longueur de clé via l\'indice de coïncidence / Kasiski puis analyse fréquentielle par colonne.' },
+            { id: 'C2', domain: 'Crypto', level: 'Moyen', title: 'XOR à clé répétée', tools: 'Python, CyberChef', summary: 'Découpage du chiffré en blocs selon la longueur de clé (ex: 5 octets), puis attaque fréquentielle sur les caractères fréquents (" etaoinsh").' },
+            { id: 'C3', domain: 'Crypto', level: 'Moyen', title: 'RSA sans padding (e = 3)', tools: 'Python + gmpy2', summary: 'Lorsque le message m est petit (m³ < n), le modulo n n\'intervient pas : on extrait la racine cubique entière avec gmpy2.iroot(c, 3).' },
+            { id: 'C4', domain: 'Crypto', level: 'Difficile', title: 'AES-ECB Byte-at-a-Time', tools: 'Python + pwntools', summary: 'Oracle AES-ECB(input + flag) : envoi de 15 octets de remplissage pour isoler le 1er caractère du flag dans un bloc de 16 octets et brute-force octet par octet.' },
+            { id: 'C5', domain: 'Crypto', level: 'Difficile', title: 'RSA Module Commun', tools: 'Python (egcd)', summary: 'Même message chiffré deux fois avec le même module n et deux exposants premiers entre eux (e1, e2). Résolution via identité de Bézout.' },
+            { id: 'C7', domain: 'Crypto', level: 'Difficile', title: 'Padding Oracle AES-CBC', tools: 'padbuster, Python', summary: 'Manipulation de l\'IV en observant les réponses HTTP 200 (padding PKCS#7 valide) vs 500 (invalide) pour déchiffrer sans la clé.' },
+            { id: 'C8', domain: 'Crypto', level: 'Difficile', title: 'Hash Length Extension', tools: 'hashpump', summary: 'Exploitation de signatures SHA1(SECRET + message) sur structures Merkle-Damgård pour ajouter des données à la fin sans connaître le secret.' },
+            { id: 'C9', domain: 'Crypto', level: 'Difficile', title: 'Diffie-Hellman Faible', tools: 'SageMath', summary: 'Calcul du logarithme discret discrete_log(A, g) lorsque le nombre premier p est trop court (ex: 256 bits).' },
+            { id: 'C6', domain: 'Crypto', level: 'Extrêmement Difficile', title: 'ECDSA Nonce Reuse', tools: 'Python, SageMath', summary: 'Deux signatures partageant le même r révèlent la réutilisation du nonce k, permettant de recalculer k puis la clé privée d.' },
+            { id: 'R1', domain: 'Reverse', level: 'Facile', title: 'Chaînes sur binaire ELF', tools: 'file, strings, grep', summary: 'Vérification du format avec file puis extraction directe des chaînes ASCII lisibles via strings binaire | grep "CONGO{".' },
+            { id: 'R5', domain: 'Reverse', level: 'Facile', title: 'Exécutable .NET (C#)', tools: 'dnSpy, ILSpy', summary: 'Les binaires C# conservent leurs métadonnées : ouverture dans dnSpy pour lire le code source quasi original (ex: classe LicenseChecker).' },
+            { id: 'R2', domain: 'Reverse', level: 'Moyen', title: 'Packing UPX & Anti-debug ptrace', tools: 'upx -d, gcc, LD_PRELOAD', summary: 'Décompression avec upx -d, puis contournement de ptrace(PTRACE_TRACEME) en injectant une fausse fonction via LD_PRELOAD.' },
+            { id: 'R3', domain: 'Reverse', level: 'Moyen', title: 'Bytecode Python (.pyc)', tools: 'uncompyle6, decompyle3, dis', summary: 'Décompilation du bytecode compilé Python vers le fichier source .py d\'origine pour lire la logique de vérification.' },
+            { id: 'R4', domain: 'Reverse', level: 'Moyen', title: 'Patching de branchement', tools: 'Ghidra, hexedit', summary: 'Repérage d\'un saut conditionnel (JZ, opcode 74) sous Ghidra puis remplacement dans hexedit par JNZ (75) ou NOP (90).' },
+            { id: 'R6', domain: 'Reverse', level: 'Moyen', title: 'Application Android (.apk)', tools: 'jadx-gui', summary: 'Décompilation de l\'APK dans jadx-gui, lecture de AndroidManifest.xml pour trouver MainActivity et inspection des méthodes Java.' },
+            { id: 'R7', domain: 'Reverse', level: 'Difficile', title: 'Contraintes mathématiques', tools: 'Python + z3-solver', summary: 'Modélisation d\'un système d\'équations complexes vérifiant le flag à l\'aide du solveur SMT Z3 (BitVec, Solver, model()).' },
+            { id: 'R8', domain: 'Reverse', level: 'Difficile', title: 'Binaire Go strippé', tools: 'GoReSym, Redress, Ghidra', summary: 'Restauration des noms de fonctions supprimés en analysant la table pclntab propre au compilateur Go avant décompilation.' },
+            { id: 'R9', domain: 'Reverse', level: 'Extrêmement Difficile', title: 'Hooking dynamique Frida', tools: 'Ghidra, Frida (JS)', summary: 'Attachement d\'un script Frida sur l\'adresse mémoire de déchiffrement pour lire le registre RAX au moment où le flag est en clair.' },
+            { id: 'R10', domain: 'Reverse', level: 'Extrêmement Difficile', title: 'Machine Virtuelle Personnalisée', tools: 'Ghidra, Python, Unicorn', summary: 'Analyse de la table des opcodes propriétaires dans .rodata pour écrire un désassembleur et émuler le bytecode.' }
+        ];
+
+        const toolsData = [
+            { name: 'CyberChef & dCode.fr', cat: 'Urgent', pole: 'Crypto', desc: 'Outils web sans installation pour décoder Base64, Hex, ROT13, Vigenère, XOR.', cmd: 'Accès navigateur (gchq.github.io/CyberChef)' },
+            { name: 'Python 3 + pycryptodome + gmpy2', cat: 'Urgent', pole: 'Crypto', desc: 'Indispensable pour scripter le XOR, le RSA sans padding et les conversions bytes/entiers.', cmd: 'pip install pycryptodome gmpy2' },
+            { name: 'Ghidra (NSA)', cat: 'Urgent', pole: 'Reverse', desc: 'Décompilateur gratuit de référence pour transformer l\'assembleur ELF/EXE en pseudo-code C.', cmd: 'Télécharger sur ghidra-sre.org (nécessite Java JDK)' },
+            { name: 'Utilitaires CLI Linux (file, strings, upx, gdb)', cat: 'Urgent', pole: 'Reverse', desc: 'Premiers réflexes pour inspecter un binaire, décompresser UPX et déboguer.', cmd: 'sudo apt install file binutils upx gdb ltrace' },
+            { name: 'jadx-gui & dnSpy / ILSpy', cat: 'Reverse', pole: 'Reverse', desc: 'Décompilateurs instantanés pour applications Android (.apk) et exécutables Windows C# (.NET).', cmd: 'sudo apt install jadx (ou GitHub releases)' },
+            { name: 'uncompyle6 / decompyle3', cat: 'Reverse', pole: 'Reverse', desc: 'Reconstruit le code source Python à partir de fichiers compilés .pyc.', cmd: 'pip install uncompyle6 decompyle3' },
+            { name: 'pwntools & z3-solver', cat: 'Crypto', pole: 'Crypto / Reverse', desc: 'Communication avec des serveurs distants (oracles) et résolution d\'équations logiques.', cmd: 'pip install pwntools z3-solver' },
+            { name: 'RsaCtfTool, hashpump, padbuster', cat: 'Crypto', pole: 'Crypto', desc: 'Outils automatisés pour les attaques RSA avancées, extensions de hash et Padding Oracle CBC.', cmd: 'Installation via dépôts Kali / GitHub' },
+            { name: 'Client WireGuard & SageMath', cat: 'Finale', pole: 'Finale (8-9 Déc.)', desc: 'WireGuard est obligatoire pour le VPN de la finale à Brazzaville ; SageMath sert aux maths avancées.', cmd: 'sudo apt install wireguard sagemath' }
+        ];
+
+        const checklistItems = [
+            { id: 'chk1', phase: 1, text: 'Se connecter sur ctf.anssi.cg/login et vérifier que l\'inscription de l\'équipe est validée.' },
+            { id: 'chk2', phase: 1, text: 'Noter l\'heure exacte affichée sur le portail pour l\'épreuve du 2 décembre.' },
+            { id: 'chk3', phase: 1, text: 'Télécharger guide-participation.pdf et lire les exemples C1-C3, C10 et R1-R6.' },
+            { id: 'chk4', phase: 1, text: 'Diviser l\'équipe en 2 binômes : Crypto (2 joueurs) et Reverse Engineering (2 joueurs).' },
+            { id: 'chk5', phase: 1, text: 'Installer Python (pycryptodome, gmpy2), Ghidra, upx, jadx et mettre CyberChef en favori.' },
+            { id: 'chk6', phase: 2, text: 'Connecter les 4 membres simultanément sur le compte partagé 15 min avant le départ.' },
+            { id: 'chk7', phase: 2, text: 'Résoudre d\'abord les questions QCM et les mini-challenges Faciles pour assurer le socle de points.' },
+            { id: 'chk8', phase: 2, text: 'Surveiller le compteur d\'essais (max 10/défi) et vérifier le format CONGO{...} avant chaque envoi.' },
+            { id: 'chk9', phase: 2, text: 'Tenter le défi « Bonus Expert » en fin d\'épreuve pour départager les égalités au classement.' },
+            { id: 'chk10', phase: 3, text: 'Vérifier les résultats officiels le 6 décembre à 12h00 (Top 40 qualifié pour Brazzaville).' },
+            { id: 'chk11', phase: 3, text: 'Installer WireGuard et réviser sur CryptoHack / Crackmes.one entre le 6 et le 7 décembre.' },
+            { id: 'chk12', phase: 3, text: 'Documenter chaque résolution en finale (8-9 déc.) pour soumettre les write-ups sous 72h (Top 10).' }
+        ];
+
+        let currentDomain = 'all';
+        let currentLevel = 'all';
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById('view-' + tabId).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('text-slate-600');
+            });
+            const activeBtn = document.getElementById('tab-' + tabId);
+            activeBtn.classList.add('tab-active');
+            activeBtn.classList.remove('text-slate-600');
+        }
+
+        function getLevelBadge(level) {
+            if (level === 'Facile') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+            if (level === 'Moyen') return 'bg-sky-100 text-sky-800 border-sky-200';
+            if (level === 'Difficile') return 'bg-amber-100 text-amber-800 border-amber-200';
+            return 'bg-rose-100 text-rose-800 border-rose-200';
+        }
+
+        function renderChallenges() {
+            const grid = document.getElementById('challenges-grid');
+            const filtered = challengesData.filter(item => {
+                const matchDomain = currentDomain === 'all' || item.domain === currentDomain;
+                const matchLevel = currentLevel === 'all' || item.level === currentLevel;
+                return matchDomain && matchLevel;
+            });
+
+            grid.innerHTML = filtered.map(c => `
+                <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-sm card-hover flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-stone-100 text-slate-800 font-mono">${c.id} • ${c.domain}</span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded border ${getLevelBadge(c.level)}">${c.level}</span>
+                        </div>
+                        <h4 class="font-bold text-slate-900 text-sm mb-1.5">${c.title}</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed mb-3">${c.summary}</p>
+                    </div>
+                    <div class="pt-2.5 border-t border-stone-100 flex items-center justify-between text-[11px]">
+                        <span class="text-slate-500 font-medium">Outils :</span>
+                        <span class="font-mono text-teal-800 bg-teal-50 px-2 py-0.5 rounded">${c.tools}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterChallenges(domain) {
+            currentDomain = domain;
+            document.querySelectorAll('.filter-domain-btn').forEach(btn => {
+                if (btn.dataset.domain === domain) {
+                    btn.className = 'filter-domain-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-700 text-white';
+                } else {
+                    btn.className = 'filter-domain-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 text-slate-700 hover:bg-stone-200';
+                }
+            });
+            renderChallenges();
+        }
+
+        function filterLevel(level) {
+            currentLevel = level;
+            document.querySelectorAll('.filter-level-btn').forEach(btn => {
+                if (btn.dataset.level === level) {
+                    btn.classList.add('ring-2', 'ring-offset-1', 'ring-slate-700');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-offset-1', 'ring-slate-700');
+                }
+            });
+            renderChallenges();
+        }
+
+        function runSandbox(mode) {
+            const input = document.getElementById('sandbox-input').value;
+            const outEl = document.getElementById('sandbox-output');
+            try {
+                if (mode === 'rot13') {
+                    outEl.textContent = input.replace(/[a-zA-Z]/g, c => {
+                        const base = c <= 'Z' ? 65 : 97;
+                        return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+                    });
+                } else if (mode === 'b64decode') {
+                    outEl.textContent = atob(input.trim());
+                } else if (mode === 'hexdecode') {
+                    const cleanHex = input.replace(/\s+/g, '');
+                    let str = '';
+                    for (let i = 0; i < cleanHex.length; i += 2) {
+                        str += String.fromCharCode(parseInt(cleanHex.substr(i, 2), 16));
+                    }
+                    outEl.textContent = str;
+                } else if (mode === 'xor') {
+                    const key = document.getElementById('sandbox-xorkey').value || 'K';
+                    let res = '';
+                    for (let i = 0; i < input.length; i++) {
+                        res += String.fromCharCode(input.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+                    }
+                    outEl.textContent = res;
+                }
+            } catch (e) {
+                outEl.textContent = 'Erreur de format pour cette opération (vérifiez l\'entrée Base64 ou Hex).';
+            }
+        }
+
+        function renderTools() {
+            const filter = document.getElementById('tool-filter').value;
+            const container = document.getElementById('tools-list');
+            const filtered = toolsData.filter(t => filter === 'all' || t.cat === filter);
+
+            container.innerHTML = filtered.map(t => `
+                <div class="p-3.5 rounded-xl border border-stone-200 bg-stone-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-slate-900 text-sm">${t.name}</span>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-teal-100 text-teal-800">${t.pole}</span>
+                        </div>
+                        <p class="text-xs text-slate-600">${t.desc}</p>
+                    </div>
+                    <code class="text-[11px] font-mono bg-slate-900 text-stone-100 px-3 py-1.5 rounded-lg whitespace-nowrap overflow-x-auto max-w-full">
+                        ${t.cmd}
+                    </code>
+                </div>
+            `).join('');
+        }
+
+        function getSavedChecklist() {
+            try {
+                return JSON.parse(localStorage.getItem('congoctf_checklist') || '{}');
+            } catch {
+                return {};
+            }
+        }
+
+        function toggleCheck(id) {
+            const state = getSavedChecklist();
+            state[id] = !state[id];
+            try {
+                localStorage.setItem('congoctf_checklist', JSON.stringify(state));
+            } catch {}
+            renderChecklist();
+        }
+
+        function resetChecklist() {
+            try {
+                localStorage.removeItem('congoctf_checklist');
+            } catch {}
+            renderChecklist();
+        }
+
+        function renderChecklist() {
+            const state = getSavedChecklist();
+            let completed = 0;
+
+            [1, 2, 3].forEach(phase => {
+                const container = document.getElementById('checklist-phase-' + phase);
+                const items = checklistItems.filter(i => i.phase === phase);
+                container.innerHTML = items.map(item => {
+                    const checked = !!state[item.id];
+                    if (checked) completed++;
+                    return `
+                        <label class="flex items-start gap-2.5 p-2.5 rounded-lg border ${checked ? 'bg-teal-50/60 border-teal-200' : 'bg-stone-50 border-stone-200'} cursor-pointer hover:bg-stone-100/80 transition">
+                            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleCheck('${item.id}')" class="mt-0.5 rounded text-teal-700 focus:ring-teal-600">
+                            <span class="text-xs leading-relaxed ${checked ? 'line-through text-slate-400' : 'text-slate-700 font-medium'}">${item.text}</span>
+                        </label>
+                    `;
+                }).join('');
+            });
+
+            const pct = Math.round((completed / checklistItems.length) * 100);
+            document.getElementById('global-progress-bar').style.width = pct + '%';
+            document.getElementById('global-progress-text').textContent = pct + '%';
+        }
+
+        function initCharts() {
+            const ctxDomain = document.getElementById('domainChart').getContext('2d');
+            new Chart(ctxDomain, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Cryptographie (50%)', 'Reverse Engineering (50%)', 'Web / Pwn / Forensics (0%)'],
+                    datasets: [{
+                        data: [50, 50, 0],
+                        backgroundColor: ['#0f766e', '#4338ca', '#e7e5e4'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { font: { size: 11 }, boxWidth: 12 }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ` ${ctx.label}`
+                            }
+                        }
+                    }
+                }
+            });
+
+            const ctxDiff = document.getElementById('difficultyChart').getContext('2d');
+            new Chart(ctxDiff, {
+                type: 'bar',
+                data: {
+                    labels: ['Facile (Cible L2)', 'Moyen (Cible L2)', 'Difficile', 'Extrêmement Difficile'],
+                    datasets: [
+                        {
+                            label: 'Cryptographie',
+                            data: [2, 2, 5, 1],
+                            backgroundColor: '#0f766e',
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'Reverse Engineering',
+                            data: [2, 4, 2, 2],
+                            backgroundColor: '#4338ca',
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { stacked: true, ticks: { font: { size: 11 } } },
+                        y: { stacked: true, beginAtZero: true, ticks: { stepSize: 2, font: { size: 11 } } }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { font: { size: 11 }, boxWidth: 12 }
+                        }
+                    }
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderChallenges();
+            renderTools();
+            renderChecklist();
+            initCharts();
+        });
+    </script>
+</body>
+</html>
